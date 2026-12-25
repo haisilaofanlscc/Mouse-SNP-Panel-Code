@@ -1,0 +1,43 @@
+Archived preliminary preprocessing workflow
+============================================
+
+This file records an earlier 41-sample MouseW5B preprocessing branch. It is
+included for transparency because related helper scripts originated in that
+branch, but it is not the source of the 51-strain REL-2021 results reported in the
+submitted manuscript. Do not combine the numerical endpoints below with the
+REL-2021 analysis.
+
+1. Merge chromosome-specific PLINK files
+
+Create input/merge_batch.txt with one BED/BIM/FAM prefix per line, then run:
+
+plink --bfile input/MouseW5Ch1 --merge-list input/merge_batch.txt --make-bed \
+      --out output/MouseW5B
+
+2. Apply the archived quality-control sequence
+
+plink --bfile output/MouseW5B --snps-only just-acgt --make-bed \
+      --out output/MouseW5B_v1
+plink --bfile output/MouseW5B_v1 --geno 0.20 --make-bed \
+      --out output/MouseW5B_v2
+plink --bfile output/MouseW5B_v2 --mind 0.20 --make-bed \
+      --out output/MouseW5B_v3
+plink --bfile output/MouseW5B_v3 --geno 0.02 --make-bed \
+      --out output/MouseW5B_v4
+plink --bfile output/MouseW5B_v4 --mind 0.02 --make-bed \
+      --out output/MouseW5B_v5
+plink --bfile output/MouseW5B_v5 --maf 0.05 --make-bed \
+      --out output/MouseW5B_v6
+plink --bfile output/MouseW5B_v6 --indep-pairwise 1000kb 5 0.5 \
+      --out output/MouseW5B_ld
+plink --bfile output/MouseW5B_v6 --extract output/MouseW5B_ld.prune.in \
+      --make-bed --out output/MouseW5B_v7
+plink --bfile output/MouseW5B_v7 --recode vcf --out output/MouseW5B_v7
+
+3. Optional archived annotation steps
+
+- matlab/gff3_to_mat.m imports GRCm39 GENCODE gene annotations.
+- matlab/hSNP_pos_renew_M39.m maps the published hSNP-associated gene list to
+  GRCm39 coordinates.
+
+This preliminary branch is not required to inspect Supplementary Data 1-3.

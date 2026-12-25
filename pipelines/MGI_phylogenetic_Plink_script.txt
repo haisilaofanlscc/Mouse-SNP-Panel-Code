@@ -1,0 +1,80 @@
+Mouse Genomes Project REL-2021 processing record
+================================================
+
+Input
+-----
+mgp_REL2021_snps.vcf.gz (GRCm39, Ensembl release 104; 52 strain-labelled samples)
+
+The commands below are a cleaned record of the analysis sequence. Run them from a
+user-created working directory and adjust executable names only if required by the
+local installation. Output prefixes are relative paths.
+
+1. Convert the source VCF to PLINK binary format
+
+plink --vcf input/mgp_REL2021_snps.vcf.gz --double-id --make-bed \
+      --out output/mouse_GenPro
+
+2. Retain biallelic A/C/G/T SNPs
+
+plink --bfile output/mouse_GenPro --snps-only just-acgt --make-bed \
+      --out output/mouse_GenPro_v1
+
+3. Apply sequential missingness filters
+
+plink --bfile output/mouse_GenPro_v1 --geno 0.20 --make-bed \
+      --out output/mouse_GenPro_v2
+plink --bfile output/mouse_GenPro_v2 --mind 0.20 --make-bed \
+      --out output/mouse_GenPro_v3
+plink --bfile output/mouse_GenPro_v3 --geno 0.02 --make-bed \
+      --out output/mouse_GenPro_v4
+plink --bfile output/mouse_GenPro_v4 --mind 0.02 --make-bed \
+      --out output/mouse_GenPro_v5
+
+SPRET_EiJ was present in the 52-sample input but exceeded the strict 2% sample
+missingness threshold in the final --mind 0.02 step. The archived record supports
+the threshold failure but not a more precise missingness percentage. The remaining
+steps therefore used 51 strains.
+
+4. Apply the minor-allele-frequency threshold
+
+plink --bfile output/mouse_GenPro_v5 --maf 0.05 --make-bed \
+      --out output/mouse_GenPro_v6
+
+The archived log recorded 28,754,273 variants and 51 samples after this step.
+
+5. Assign temporary BIM coordinate keys
+
+Place output/mouse_GenPro_v6.bim in input/ and run matlab/plink_bim_editAll.m.
+Use the resulting BIM together with the matching BED and FAM files for LD pruning.
+The generated C... values are internal chromosome/position keys and are not rsIDs.
+
+6. LD pruning
+
+plink --bfile output/mouse_GenPro_v6 --indep-pairwise 1000kb 2 0.4 \
+      --out output/ld
+plink --bfile output/mouse_GenPro_v6 --extract output/ld.prune.in --make-bed \
+      --out output/mgp_REL2021_LdW1p4v7
+
+The archived endpoint contained 315,669 variants and 51 samples.
+
+7. Export the post-QC panel
+
+plink --bfile output/mgp_REL2021_LdW1p4v7 --recode vcf \
+      --out output/mgp_REL2021_LdW1p4v7
+
+8. Downstream processing
+
+- Run matlab/vcf_sample_rename.m if duplicated PLINK sample labels require repair.
+- Convert the cleaned VCF to the MATLAB variables required by
+  matlab/PhylogeneticsTree.m using the archived project conversion routine.
+- Construct the benchmark and candidate NJ trees with the same sample order.
+- Run python/annotate_panel_rsids.py on final panel exports to normalise REF/ALT
+  against GRCm39, assign verified Ensembl rsIDs or coordinate fallbacks, invert
+  0/1 calls when allele direction is reversed, and recalculate summary fields.
+- Compare Newick outputs with python/rf_distance.py.
+
+Method boundary
+---------------
+The feature-selection script uses random locus deletion and deterministic
+acceptance based on the ordered NJ merge record. It does not implement a
+temperature schedule, Metropolis probability or acceptance of an inferior tree.
